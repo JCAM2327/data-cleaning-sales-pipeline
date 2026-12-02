@@ -17,16 +17,23 @@ Este proyecto automatiza la limpieza, validación y análisis de una base de dat
 
 ## Instalación
 
-Instala las dependencias necesarias ejecutando:
+1. Clona el repositorio:
 
 ```bash
-pip install pandas matplotlib fpdf
+git clone https://github.com/JCAM2327/data-cleaning-sales-pipeline.git
+cd data-cleaning-sales-pipeline
+```
+
+2. Instala las dependencias (incluye `openpyxl` para leer y escribir Excel):
+
+```bash
+pip install -r requirements.txt
 ```
 
 ## Uso
 
 1. Ubica tu archivo `.xlsx` con datos sucios en el directorio raíz del proyecto.
-2. Ejecuta el script `inicio.py`.
+2. Ejecuta el script `python inicio.py`.
 3. Se generarán:
    - Un archivo Excel limpio (`*_CLEANED.xlsx`)
    - Gráficos en PNG
@@ -44,6 +51,16 @@ Esto generará el archivo limpio, los gráficos y el informe PDF en la misma car
 
 Puedes ver un [ejemplo del informe PDF generado aquí](informe_analisis.pdf).
 
+## App web (Streamlit)
+
+El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin usar la terminal: sube un Excel (o usa el dataset de ejemplo), elige la hoja, revisa métricas y gráficos, y descarga el Excel limpio, el informe PDF o un ZIP con todo.
+
+```bash
+streamlit run app.py
+```
+
+Se abre en `http://localhost:8501`. La misma app se puede publicar gratis en [Streamlit Community Cloud](https://share.streamlit.io/) conectando este repositorio de GitHub.
+
 ## Motivación
 
 Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisis de datos, automatización de reportes y buenas prácticas en la gestión de calidad de datos. Es ideal para incluir en tu CV o portafolio de GitHub como ejemplo de proyectos de Data Analytics aplicados a problemas reales.
@@ -56,7 +73,6 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 
 ## Próximos pasos / Roadmap
 
-- Añadir interfaz gráfica de usuario (GUI)
 - Integrar validaciones automáticas al cargar datos
 - Soporte para otros formatos de entrada (CSV, Google Sheets)
 - Mejorar la personalización del informe PDF
@@ -92,12 +108,12 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 
 ## Tecnologías utilizadas
 
-- Python (pandas, matplotlib, fpdf)
+- Python (pandas, matplotlib, fpdf2, openpyxl)
 - Excel
 
 ## Licencia
 
-Este proyecto está bajo la licencia MIT. Puedes usarlo, modificarlo y compartirlo libremente.
+Este proyecto está bajo la licencia [MIT](LICENSE). Puedes usarlo, modificarlo y compartirlo libremente.
 
 ---
 

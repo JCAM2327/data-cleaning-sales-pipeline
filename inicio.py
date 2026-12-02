@@ -3,7 +3,7 @@ from datetime import datetime
 import matplotlib.pyplot as plt
 from fpdf import FPDF
 
-def clean_transaction_data(input_file):
+def clean_transaction_data(input_file, sheet_name="Hoja1"):
     """
     Limpia y prepara los datos de transacciones con validaciones y reportes:
     1. Maneja valores ERROR/UNKNOWN
@@ -15,7 +15,7 @@ def clean_transaction_data(input_file):
     7. Elimina duplicados
     8. Genera gráficos automáticos
     """
-    df = pd.read_excel(input_file, sheet_name="Hoja1")
+    df = pd.read_excel(input_file, sheet_name=sheet_name)
 
     # 1. LIMPIEZA DE VALORES ESPECIALES (ERROR/UNKNOWN)
     print("Reemplazando ERROR y UNKNOWN por celdas vacías...")
