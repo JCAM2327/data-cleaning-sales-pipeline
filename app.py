@@ -397,6 +397,12 @@ def preparar_workdir(datos: bytes) -> Path:
     return workdir
 
 
+def log_legible(log: str) -> str:
+    """Conserva las fases y el reporte final; oculta el detalle fila a fila."""
+    lineas = [ln for ln in log.splitlines() if not ln.startswith("Fila ")]
+    return "\n".join(lineas).strip()
+
+
 def ejecutar_pipeline(workdir: Path, archivo: Path, hoja: str):
     """Corre limpieza + informe PDF dentro de workdir; devuelve df, stats y log."""
     log = io.StringIO()
@@ -410,7 +416,7 @@ def ejecutar_pipeline(workdir: Path, archivo: Path, hoja: str):
             )
     finally:
         os.chdir(cwd_anterior)
-    return df, stats, log.getvalue()
+    return df, stats, log_legible(log.getvalue())
 
 
 def empaquetar(workdir: Path) -> bytes:
@@ -652,5 +658,5 @@ for i in range(0, len(existentes), 3):
                 st.markdown(f"**{titulo}**")
                 st.image(str(workdir / nombre), width="stretch")
 
-with st.expander("Registro completo de la ejecución"):
+with st.expander("Lo que se hizo en esta ejecución"):
     st.text(resultado["log"])
