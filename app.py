@@ -40,18 +40,354 @@ COLUMNAS_ESPERADAS = (
     "Location, Transaction Date"
 )
 
+# Esquema que debe cumplir el archivo subido (nombres exactos, en inglés).
+SCHEMA = [
+    (
+        "Item",
+        "Texto",
+        "impute",
+        "Nombre del producto. Los vacíos quedan como Miscellaneous.",
+    ),
+    (
+        "Quantity",
+        "Número",
+        "derive",
+        "Cantidad por unidad. Si falta, se deriva de Total Spent ÷ Price Per Unit.",
+    ),
+    (
+        "Price Per Unit",
+        "Número",
+        "impute",
+        "Precio unitario (acepta coma o punto decimal). Si falta, se toma el valor más frecuente del mismo producto.",
+    ),
+    (
+        "Total Spent",
+        "Número",
+        "recalc",
+        "Total de la línea. Siempre se recalcula como Quantity × Price Per Unit.",
+    ),
+    (
+        "Payment Method",
+        "Texto",
+        "impute",
+        "Método de pago. Los vacíos quedan como Not Specified.",
+    ),
+    (
+        "Location",
+        "Texto",
+        "impute",
+        "Ubicación de la venta. Los vacíos quedan como Undefined.",
+    ),
+    (
+        "Transaction Date",
+        "Fecha",
+        "report",
+        "Fecha de la transacción (dd/mm/aa). Las vacías se completan con la fecha promedio.",
+    ),
+]
+
+TAG_LABELS = {
+    "impute": ("Se imputa", "p-tag-impute"),
+    "derive": ("Se deriva", "p-tag-derive"),
+    "recalc": ("Se recalcula", "p-tag-recalc"),
+    "report": ("Se completa", "p-tag-report"),
+}
+
+REGLAS = [
+    "Las 7 columnas deben llamarse exactamente igual (en inglés)",
+    "Los valores ERROR y UNKNOWN se tratan como vacíos",
+    "Se aceptan números con punto o coma decimal",
+    "Precios válidos: 0,01 – 10.000 · Cantidades: 1 – 1.000",
+    "Los duplicados se eliminan automáticamente",
+]
+
+CUSTOM_CSS = """
+<style>
+/* ---------- Hero ---------- */
+.p-hero {
+  background: linear-gradient(135deg, #0f172a 0%, #115e59 58%, #0f766e 100%);
+  border-radius: 16px;
+  padding: clamp(24px, 4vw, 40px);
+  margin-top: 8px;
+  color: #f8fafc;
+}
+.p-hero .p-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5eead4;
+  margin-bottom: 10px;
+}
+.p-hero h1 {
+  color: #ffffff;
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+.p-hero p {
+  color: #cbd5e1;
+  font-size: 0.98rem;
+  max-width: 64ch;
+  margin: 12px 0 0;
+  line-height: 1.55;
+}
+.p-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.p-chips span {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+/* ---------- Encabezados ---------- */
+.p-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 34px;
+  margin-bottom: 2px;
+}
+.p-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex: none;
+}
+.p-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.p-hint {
+  color: #64748b;
+  font-size: 0.86rem;
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+.p-sub {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #475569;
+  margin-top: 26px;
+  margin-bottom: 8px;
+}
+
+/* ---------- Esquema ---------- */
+.p-schema {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 4px 18px 12px;
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.p-schema table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.p-schema th {
+  text-align: left;
+  color: #64748b;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 14px 10px 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.p-schema td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #eef2f7;
+  color: #334155;
+  vertical-align: top;
+  line-height: 1.45;
+}
+.p-schema tr:last-child td { border-bottom: none; }
+.p-schema code {
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.p-tag {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.p-tag-impute { background: #ccfbf1; color: #0f766e; }
+.p-tag-derive { background: #dbeafe; color: #1d4ed8; }
+.p-tag-recalc { background: #e0e7ff; color: #4338ca; }
+.p-tag-report { background: #fef3c7; color: #b45309; }
+.p-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.p-rules span {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ---------- Métricas ---------- */
+[data-testid="stMetric"] {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+[data-testid="stMetricLabel"] {
+  color: #64748b;
+  font-weight: 600;
+}
+[data-testid="stMetricValue"] {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* ---------- Botones ---------- */
+[data-testid="stBaseButton-primary"],
+.stButton button[kind="primary"] {
+  background: #0f766e !important;
+  border: 1px solid #0f766e !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+[data-testid="stBaseButton-primary"]:hover,
+.stButton button[kind="primary"]:hover {
+  background: #115e59 !important;
+  border-color: #115e59 !important;
+  color: #ffffff !important;
+}
+[data-testid="stBaseButton-secondary"],
+.stButton button[kind="secondary"] {
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  font-weight: 600;
+}
+[data-testid="stDownloadButton"] button {
+  border: 1px solid #0f766e !important;
+  background: #ffffff !important;
+  color: #0f766e !important;
+  font-weight: 700;
+}
+[data-testid="stDownloadButton"] button:hover {
+  background: #f0fdfa !important;
+  border-color: #115e59 !important;
+  color: #115e59 !important;
+}
+
+/* ---------- Carga de archivo ---------- */
+[data-testid="stFileUploaderDropzone"] {
+  border: 1.5px dashed #94a3b8 !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+}
+
+/* ---------- Alertas ---------- */
+[data-testid="stSuccess"] {
+  background: #f0fdfa !important;
+  border: 1px solid #99f6e4 !important;
+  color: #115e59 !important;
+}
+[data-testid="stInfo"] {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+}
+</style>
+"""
+
 st.set_page_config(
     page_title="Limpieza de datos de ventas",
     page_icon="🧹",
     layout="wide",
 )
 
-st.title("🧹 Limpieza de datos de ventas")
-st.markdown(
-    "Sube un archivo `.xlsx` de transacciones y ejecuta el mismo pipeline de "
-    "limpieza del repositorio: corrige formatos, imputa faltantes, valida rangos, "
-    "elimina duplicados y genera gráficos e informe PDF."
-)
+st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def step_header(numero: int, titulo: str, hint: str | None = None) -> None:
+    """Encabezado numerado de sección."""
+    html = (
+        f'<div class="p-step"><span class="p-num">{numero}</span>'
+        f'<span class="p-title">{titulo}</span></div>'
+    )
+    if hint:
+        html += f'<p class="p-hint">{hint}</p>'
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def sub_header(titulo: str) -> None:
+    """Subtítulo en mayúsculas dentro de la sección de resultados."""
+    st.markdown(f'<div class="p-sub">{titulo}</div>', unsafe_allow_html=True)
+
+
+def render_schema() -> None:
+    """Tabla del esquema que debe cumplir el archivo subido."""
+    filas = ""
+    for columna, tipo, clave, desc in SCHEMA:
+        etiqueta, clase = TAG_LABELS[clave]
+        filas += (
+            "<tr>"
+            f"<td><code>{columna}</code></td>"
+            f"<td>{tipo}</td>"
+            f'<td><span class="p-tag {clase}">{etiqueta}</span></td>'
+            f"<td>{desc}</td>"
+            "</tr>"
+        )
+
+    st.markdown(
+        f"""
+        <div class="p-schema">
+          <table>
+            <thead>
+              <tr>
+                <th>Columna</th>
+                <th>Tipo</th>
+                <th>Faltantes</th>
+                <th>Qué hace el pipeline</th>
+              </tr>
+            </thead>
+            <tbody>{filas}</tbody>
+          </table>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    reglas = "".join(f"<span>{regla}</span>" for regla in REGLAS)
+    st.markdown(f'<div class="p-rules">{reglas}</div>', unsafe_allow_html=True)
 
 
 def preparar_workdir(datos: bytes) -> Path:
@@ -93,22 +429,73 @@ def reiniciar():
 
 # ---------------------------------------------------------------- lateral
 with st.sidebar:
-    st.header("Cómo funciona")
+    st.markdown("### Cómo funciona")
     st.markdown(
-        "1. Sube tu Excel (o usa el de ejemplo).\n"
-        "2. Elige la hoja con las transacciones.\n"
-        "3. Revisa métricas, gráficos y descarga los resultados."
+        "1. **Revisa el esquema** que debe tener tu archivo.\n\n"
+        "2. **Sube tu Excel** (o usa el de ejemplo) y elige la hoja.\n\n"
+        "3. **Ejecuta la limpieza** y descarga los resultados."
     )
+    st.markdown("### Sobre tus datos")
     st.caption(
-        "Los archivos se procesan en el servidor de esta demo y no se almacenan "
-        "tras la ejecución."
+        "El archivo se procesa en el servidor de esta demo y no se conserva "
+        "tras la ejecución: cada corrida usa un directorio temporal."
+    )
+    st.markdown("---")
+    st.markdown(
+        "[Ver repositorio en GitHub](https://github.com/JCAM2327/"
+        "data-cleaning-sales-pipeline)"
     )
 
-# ---------------------------------------------------------------- entrada
-col_fuente, col_hoja = st.columns([3, 2])
+# ---------------------------------------------------------------- hero
+st.markdown(
+    """
+    <div class="p-hero">
+      <div class="p-eyebrow">Demo interactiva · Pipeline del repositorio</div>
+      <h1>Limpieza de datos de ventas</h1>
+      <p>
+        Sube un Excel de transacciones y obtén una versión limpia, validada y
+        lista para analizar: métricas de la ejecución, gráficos automáticos y
+        un informe PDF descargables al instante.
+      </p>
+      <div class="p-chips">
+        <span>Entrada: Excel .xlsx</span>
+        <span>Limpieza + validación + imputación</span>
+        <span>Salidas: Excel · PDF · gráficos</span>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ---------------------------------------------------------------- 1. esquema
+step_header(
+    1,
+    "Qué debe contener tu archivo",
+    "El pipeline espera un Excel con estas 7 columnas, con el nombre exacto "
+    "y en inglés. Puedes tenerlas en cualquier orden y con filas vacías: el "
+    "pipeline las corrige.",
+)
+render_schema()
+
+# ---------------------------------------------------------------- 2. carga
+step_header(
+    2,
+    "Carga y configuración",
+    "Sube un archivo `.xlsx` o usa el dataset de ejemplo del repositorio "
+    "(10.000 transacciones con problemas típicos de calidad).",
+)
+
+col_fuente, col_hoja = st.columns([3, 2], gap="medium")
 
 with col_fuente:
-    fuente = st.file_uploader("Archivo Excel de transacciones", type=["xlsx"])
+    fuente = st.file_uploader(
+        "Archivo Excel de transacciones",
+        type=["xlsx"],
+        help=(
+            "Columnas requeridas: "
+            + COLUMNAS_ESPERADAS
+        ),
+    )
     usar_ejemplo = st.button(
         "Usar datos de ejemplo",
         disabled=fuente is not None,
@@ -127,7 +514,7 @@ elif usar_ejemplo:
     st.session_state["datos_nombre"] = "db_for_cleanning.xlsx"
 
 if "datos_bytes" not in st.session_state:
-    st.info("Carga un archivo o usa el de ejemplo y pulsa **Limpiar datos**.")
+    st.info("Carga un archivo o usa el de ejemplo para continuar.")
     st.stop()
 
 if "workdir" not in st.session_state:
@@ -162,7 +549,15 @@ with c2:
         reiniciar()
         st.rerun()
 
-if st.button("Limpiar datos", type="primary"):
+# ---------------------------------------------------------------- 3. ejecutar
+step_header(
+    3,
+    "Ejecutar limpieza",
+    "Corre el mismo pipeline del repositorio: formatea números, imputa "
+    "faltantes, valida rangos, completa fechas y elimina duplicados.",
+)
+
+if st.button("Ejecutar limpieza", type="primary", width="stretch"):
     with st.spinner("Ejecutando el pipeline de limpieza…"):
         try:
             df, stats, log = ejecutar_pipeline(workdir, archivo, hoja)
@@ -183,30 +578,39 @@ if st.button("Limpiar datos", type="primary"):
         "vista_previa": df.head(50),
     }
 
-# ---------------------------------------------------------------- resultados
+# ---------------------------------------------------------------- 4. resultados
 resultado = st.session_state.get("resultado")
 
 if not resultado:
-    st.info("Pulsa **Limpiar datos** para ejecutar el pipeline.")
+    st.info("Pulsa **Ejecutar limpieza** para generar los resultados.")
     st.stop()
 
 workdir = Path(resultado["workdir"])
 stats = resultado["stats"]
 
-st.success("Limpieza completada.")
+step_header(
+    4,
+    "Resultados",
+    "Descarga el Excel limpio, el informe PDF o el paquete completo con "
+    "los gráficos.",
+)
 
-m1, m2, m3, m4, m5, m6 = st.columns(6)
-m1.metric("Filas", f"{stats['total_rows']:,}")
-m2.metric("Duplicados", stats["n_dupes"])
-m3.metric("Celdas corregidas", f"{stats['n_na']:,}")
-m4.metric("Precios fuera de rango", stats["n_price_out"])
-m5.metric("Cantidades fuera de rango", stats["n_qty_out"])
-m6.metric("Fechas vacías", stats["n_fecha_vacia"])
+st.success("Limpieza completada. Tus archivos están listos para descargar.")
+
+sub_header("Resumen de la ejecución")
+r1 = st.columns(3)
+r1[0].metric("Filas procesadas", f"{stats['total_rows']:,}")
+r1[1].metric("Celdas corregidas", f"{stats['n_na']:,}")
+r1[2].metric("Duplicados eliminados", stats["n_dupes"])
+r2 = st.columns(3)
+r2[0].metric("Precios fuera de rango", stats["n_price_out"])
+r2[1].metric("Cantidades fuera de rango", stats["n_qty_out"])
+r2[2].metric("Fechas vacías", stats["n_fecha_vacia"])
 
 excel_limpio = workdir / "datos_CLEANED.xlsx"
 informe_pdf = workdir / "informe_analisis.pdf"
 
-st.markdown("#### Descargas")
+sub_header("Descargas")
 d1, d2, d3 = st.columns(3)
 
 if excel_limpio.exists():
@@ -235,17 +639,18 @@ d3.download_button(
     width="stretch",
 )
 
-st.markdown("#### Vista previa (primeras 50 filas)")
-st.dataframe(resultado["vista_previa"], width="stretch")
+sub_header(f"Vista previa (primeras {len(resultado['vista_previa'])} filas)")
+st.dataframe(resultado["vista_previa"], width="stretch", height=380)
 
-st.markdown("#### Gráficos")
+sub_header("Gráficos generados")
 existentes = [(f, t) for f, t in GRAFICOS if (workdir / f).exists()]
 for i in range(0, len(existentes), 3):
     cols = st.columns(3)
     for col, (nombre, titulo) in zip(cols, existentes[i : i + 3]):
         with col:
-            st.markdown(f"**{titulo}**")
-            st.image(str(workdir / nombre), width="stretch")
+            with st.container(border=True):
+                st.markdown(f"**{titulo}**")
+                st.image(str(workdir / nombre), width="stretch")
 
-with st.expander("Registro de la ejecución"):
+with st.expander("Registro completo de la ejecución"):
     st.text(resultado["log"])
