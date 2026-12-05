@@ -1,7 +1,7 @@
 # Data Cleaning and Reporting Pipeline for Sales Transactions
-Automatización completa de limpieza y análisis de datos transaccionales en Excel con Python.
+Automatización completa de limpieza y análisis de datos transaccionales en Excel y CSV con Python.
 
-Este proyecto automatiza la limpieza, validación y análisis de una base de datos de transacciones en Excel, generando reportes y visualizaciones útiles para la toma de decisiones y la mejora continua de la calidad de datos.
+Este proyecto automatiza la limpieza, validación y análisis de una base de datos de transacciones en Excel o CSV, generando reportes y visualizaciones útiles para la toma de decisiones y la mejora continua de la calidad de datos.
 
 ## Características principales
 
@@ -11,8 +11,9 @@ Este proyecto automatiza la limpieza, validación y análisis de una base de dat
 - Eliminación y reporte de duplicados.
 - Validación de rangos aceptables para precios y cantidades.
 - Estandarización de métodos de pago y productos.
-- Generación automática de gráficos (histogramas y barras).
-- Exportación de resultados limpios a Excel y generación de informe PDF profesional.
+- Generación automática de gráficos (histogramas, barras, boxplots y serie temporal) con una explicación breve de cada uno.
+- Exportación de resultados limpios respetando el formato de entrada (`.xlsx` → `*_CLEANED.xlsx`, `.csv` → `*_CLEANED.csv`).
+- Informe PDF profesional con portada, indicadores clave, secciones numeradas y tablas con estilo.
 - Sección de recomendaciones y conclusiones personalizadas en el informe.
 
 ## Instalación
@@ -24,7 +25,7 @@ git clone https://github.com/JCAM2327/data-cleaning-sales-pipeline.git
 cd data-cleaning-sales-pipeline
 ```
 
-2. Instala las dependencias (incluye `openpyxl` para leer y escribir Excel):
+2. Instala las dependencias (incluye `openpyxl` para leer y escribir Excel; los CSV no requieren dependencias extra):
 
 ```bash
 pip install -r requirements.txt
@@ -32,10 +33,10 @@ pip install -r requirements.txt
 
 ## Uso
 
-1. Ubica tu archivo `.xlsx` con datos sucios en el directorio raíz del proyecto.
+1. Ubica tu archivo `.xlsx` o `.csv` con datos sucios en el directorio raíz del proyecto.
 2. Ejecuta el script `python inicio.py`.
 3. Se generarán:
-   - Un archivo Excel limpio (`*_CLEANED.xlsx`)
+   - Un archivo limpio (`*_CLEANED.xlsx` o `*_CLEANED.csv`, según la entrada)
    - Gráficos en PNG
    - Un informe PDF con resumen, advertencias, recomendaciones y visualizaciones
 
@@ -53,7 +54,7 @@ Puedes ver un [ejemplo del informe PDF generado aquí](informe_analisis.pdf).
 
 ## App web (Streamlit)
 
-El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin usar la terminal: sube un Excel (o usa el dataset de ejemplo), elige la hoja, revisa métricas y gráficos, y descarga el Excel limpio, el informe PDF o un ZIP con todo.
+El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin usar la terminal: sube un Excel o un CSV (o usa el dataset de ejemplo), elige la hoja si es un Excel, revisa métricas y gráficos con su explicación, y descarga el archivo limpio, el informe PDF o un ZIP con todo. La interfaz incluye un conmutador de modo claro / oscuro.
 
 ```bash
 streamlit run app.py
@@ -74,7 +75,7 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 ## Próximos pasos / Roadmap
 
 - Integrar validaciones automáticas al cargar datos
-- Soporte para otros formatos de entrada (CSV, Google Sheets)
+- Soporte para Google Sheets
 - Mejorar la personalización del informe PDF
 - Añadir más visualizaciones y análisis exploratorio
 
@@ -109,7 +110,8 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 ## Tecnologías utilizadas
 
 - Python (pandas, matplotlib, fpdf2, openpyxl)
-- Excel
+- Streamlit (interfaz web)
+- Excel / CSV
 
 ## Licencia
 

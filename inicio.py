@@ -1,7 +1,64 @@
-import pandas as pd
 from datetime import datetime
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import pandas as pd
 from fpdf import FPDF
+
+# Estilo consistente de los gráficos (los comparten la app y el PDF)
+plt.rcParams.update({
+    "figure.figsize": (6, 4),
+    "figure.dpi": 150,
+    "savefig.dpi": 150,
+    "axes.titlesize": 13,
+    "axes.titleweight": "bold",
+    "axes.titlecolor": "#0f172a",
+    "axes.labelsize": 10,
+    "axes.edgecolor": "#94a3b8",
+    "axes.grid": True,
+    "grid.color": "#e2e8f0",
+    "grid.alpha": 0.9,
+    "axes.axisbelow": True,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "font.size": 10,
+    "axes.prop_cycle": plt.cycler(
+        color=["#0f766e", "#14b8a6", "#0ea5e9", "#f59e0b", "#8b5cf6"]
+    ),
+})
+
+# Descripción breve de cada gráfico (la usan la app y el informe PDF)
+EXPLICACIONES_GRAFICOS = {
+    "price_per_unit_hist.png": (
+        "Histograma de precios unitarios: muestra cómo se reparten los precios. "
+        "Un pico a la izquierda indica que la mayoría de los productos son de bajo "
+        "costo y las colas a la derecha señalan artículos premium."
+    ),
+    "quantity_hist.png": (
+        "Distribución de cantidades por transacción: permite ver el rango habitual "
+        "de unidades por venta y detectar valores atípicos."
+    ),
+    "payment_method_bar.png": (
+        "Volumen de transacciones por método de pago: revela qué canales concentran "
+        "la actividad y cuáles requieren revisión de datos."
+    ),
+    "boxplot_price_per_unit.png": (
+        "Diagrama de caja de precios: resume la mediana, la dispersión (caja) y los "
+        "valores atípicos (puntos) de Price Per Unit."
+    ),
+    "boxplot_quantity.png": (
+        "Diagrama de caja de cantidades: resume la mediana y la variación de Quantity; "
+        "los puntos fuera de los bigotes indican compras inusuales."
+    ),
+    "top_locations.png": (
+        "Top 10 de ubicaciones por número de transacciones: identifica los puntos de "
+        "venta más activos y dónde priorizar controles de calidad."
+    ),
+    "transacciones_por_mes.png": (
+        "Serie temporal de transacciones por mes: muestra la evolución del volumen de "
+        "ventas y ayuda a detectar estacionalidad o huecos de registro."
+    ),
+}
 
 def clean_transaction_data(input_file, sheet_name="Hoja1"):
     """
@@ -15,7 +72,12 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     7. Elimina duplicados
     8. Genera gráficos automáticos
     """
-    df = pd.read_excel(input_file, sheet_name=sheet_name)
+    # Lectura de la entrada: Excel (.xlsx) o CSV (detecta separador , o ;)
+    entrada = Path(input_file)
+    if entrada.suffix.lower() == ".csv":
+        df = pd.read_csv(input_file, sep=None, engine="python")
+    else:
+        df = pd.read_excel(input_file, sheet_name=sheet_name)
 
     # 1. LIMPIEZA DE VALORES ESPECIALES (ERROR/UNKNOWN)
     print("Reemplazando ERROR y UNKNOWN por celdas vacías...")
@@ -116,9 +178,14 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
         df.drop('Date_status', axis=1, inplace=True)
         print("Columna Date_status eliminada")
 
-    # 8. GUARDAR RESULTADOS
-    output_file = input_file.replace('.xlsx', '_CLEANED.xlsx')
-    df.to_excel(output_file, index=False)
+    # 8. GUARDAR RESULTADOS (respeta el formato de la entrada)
+    salida = Path(input_file)
+    if salida.suffix.lower() == ".csv":
+        output_file = str(salida.with_name(salida.stem + "_CLEANED.csv"))
+        df.to_csv(output_file, index=False)
+    else:
+        output_file = str(salida.with_name(salida.stem + "_CLEANED.xlsx"))
+        df.to_excel(output_file, index=False)
 
     # 9. REPORTE DE VALIDACIÓN Y LIMPIEZA
     print("\n=== REPORTE DE LIMPIEZA Y VALIDACIÓN ===")
@@ -159,7 +226,83 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     plt.savefig('payment_method_bar.png')
     plt.close()
 
-    print("Gráficos guardados: price_per_unit_hist.png, quantity_hist.png, payment_method_bar.png")
+    # Boxplots de dispersión
+    if "Price Per Unit" in df.columns:
+        fig, ax = plt.subplots(figsize=(5, 2.4))
+        ax.boxplot(
+            df["Price Per Unit"].dropna().values,
+            patch_artist=True,
+            boxprops=dict(facecolor="#ccfbf1", edgecolor="#0f766e"),
+            medianprops=dict(color="#0f766e", linewidth=2),
+            whiskerprops=dict(color="#0f766e"),
+            capprops=dict(color="#0f766e"),
+            flierprops=dict(
+                marker="o", markerfacecolor="#f59e0b",
+                markersize=4, alpha=0.75,
+            ),
+        )
+        ax.set_title("Boxplot Price Per Unit")
+        ax.grid(axis="y", alpha=0.35)
+        fig.tight_layout()
+        plt.savefig("boxplot_price_per_unit.png", bbox_inches="tight")
+        plt.close(fig)
+
+    if "Quantity" in df.columns:
+        fig, ax = plt.subplots(figsize=(5, 2.4))
+        ax.boxplot(
+            df["Quantity"].dropna().values,
+            patch_artist=True,
+            boxprops=dict(facecolor="#ccfbf1", edgecolor="#0f766e"),
+            medianprops=dict(color="#0f766e", linewidth=2),
+            whiskerprops=dict(color="#0f766e"),
+            capprops=dict(color="#0f766e"),
+            flierprops=dict(
+                marker="o", markerfacecolor="#f59e0b",
+                markersize=4, alpha=0.75,
+            ),
+        )
+        ax.set_title("Boxplot Quantity")
+        ax.grid(axis="y", alpha=0.35)
+        fig.tight_layout()
+        plt.savefig("boxplot_quantity.png", bbox_inches="tight")
+        plt.close(fig)
+
+    # Top de ubicaciones
+    if "Location" in df.columns:
+        fig, ax = plt.subplots(figsize=(6, 3.4))
+        df["Location"].value_counts().head(10).plot(
+            kind="bar", ax=ax, color="#0f766e"
+        )
+        ax.set_title("Top 10 Ubicaciones")
+        ax.set_xlabel("Ubicación")
+        ax.set_ylabel("Frecuencia")
+        plt.setp(ax.get_xticklabels(), rotation=30, ha="right")
+        fig.tight_layout()
+        plt.savefig("top_locations.png", bbox_inches="tight")
+        plt.close(fig)
+
+    # Serie temporal de transacciones por mes
+    if "Transaction Date" in df.columns:
+        fechas = pd.to_datetime(
+            df["Transaction Date"], format="%d/%m/%y", errors="coerce"
+        )
+        if not fechas.isna().all():
+            trans_mes = (
+                fechas.dropna().dt.to_period("M").value_counts().sort_index()
+            )
+            fig, ax = plt.subplots(figsize=(7, 3))
+            trans_mes.plot(
+                ax=ax, color="#0f766e", marker="o", markersize=3.5, linewidth=2
+            )
+            ax.set_title("Transacciones por Mes")
+            ax.set_xlabel("Mes")
+            ax.set_ylabel("Cantidad")
+            ax.grid(alpha=0.35)
+            fig.tight_layout()
+            plt.savefig("transacciones_por_mes.png", bbox_inches="tight")
+            plt.close(fig)
+
+    print("Gráficos guardados: price_per_unit_hist.png, quantity_hist.png, payment_method_bar.png, boxplot_price_per_unit.png, boxplot_quantity.png, top_locations.png, transacciones_por_mes.png")
     # Devuelve también estadísticas para el informe
     stats = {
         "n_dupes": n_dupes,
@@ -172,206 +315,409 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     }
     return df, stats
 
+class InformePDF(FPDF):
+    """PDF con banda de marca arriba y pie con numeración de páginas."""
+
+    def header(self):
+        self.set_fill_color(15, 118, 110)
+        self.rect(0, 0, 210, 12, "F")
+        self.set_xy(10, 3)
+        self.set_font("Helvetica", "B", 9)
+        self.set_text_color(255, 255, 255)
+        self.cell(
+            0, 6,
+            "INFORME DE CALIDAD DE DATOS  ·  PIPELINE DE LIMPIEZA DE VENTAS",
+        )
+        self.set_y(18)
+
+    def footer(self):
+        self.set_y(-14)
+        self.set_draw_color(203, 213, 225)
+        self.line(10, self.get_y(), 200, self.get_y())
+        self.ln(1.5)
+        self.set_font("Helvetica", "I", 8)
+        self.set_text_color(100, 116, 139)
+        self.set_x(10)
+        self.cell(
+            95, 5,
+            "Generado automáticamente por data-cleaning-sales-pipeline",
+        )
+        self.cell(95, 5, f"Página {self.page_no()} de {{nb}}", align="R")
+
+
+def _seccion(pdf, numero, titulo):
+    """Banda de sección numerada en verde de marca."""
+    pdf.ln(5)
+    pdf.set_x(pdf.l_margin)
+    pdf.set_fill_color(15, 118, 110)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 7.5, f"  {numero}. {titulo}", ln=True, fill=True)
+    pdf.set_text_color(30, 41, 59)
+    pdf.ln(2.5)
+
+
+def _sub(pdf, titulo):
+    """Subtítulo en verde dentro de una sección."""
+    pdf.ln(2)
+    pdf.set_x(pdf.l_margin)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_text_color(15, 118, 110)
+    pdf.cell(0, 6, titulo, ln=True)
+    pdf.set_text_color(51, 65, 85)
+    pdf.set_font("Helvetica", "", 9.5)
+
+
+def _tabla(pdf, encabezados, filas, anchos):
+    """Tabla con encabezado en verde y filas alternadas."""
+    pdf.set_x(pdf.l_margin)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(15, 118, 110)
+    pdf.set_text_color(255, 255, 255)
+    for titulo, ancho in zip(encabezados, anchos):
+        pdf.cell(ancho, 7, f" {titulo}", fill=True)
+    pdf.ln()
+    pdf.set_font("Helvetica", "", 8.5)
+    for i, fila in enumerate(filas):
+        pdf.set_x(pdf.l_margin)
+        if i % 2 == 0:
+            pdf.set_fill_color(241, 245, 249)
+        else:
+            pdf.set_fill_color(255, 255, 255)
+        pdf.set_text_color(51, 65, 85)
+        for valor, ancho in zip(fila, anchos):
+            texto = str(valor)
+            # recorta para que no desborde la celda
+            max_chars = max(4, int(ancho / 1.6))
+            if len(texto) > max_chars:
+                texto = texto[: max_chars - 3] + "..."
+            pdf.cell(ancho, 6.5, f" {texto}", fill=True)
+        pdf.ln()
+    pdf.set_text_color(30, 41, 59)
+
+
+def _bullets(pdf, items):
+    """Lista de viñetas con guion (compatible con fuentes core de FPDF)."""
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_text_color(51, 65, 85)
+    for item in items:
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(0, 5.2, f"- {item}")
+        pdf.ln(1)
+    pdf.set_text_color(30, 41, 59)
+
+
+def _numero_miles(valor):
+    """Formatea 10000 → 10.000 (separador de miles en español)."""
+    return f"{valor:,}".replace(",", ".")
+
+
 def generar_informe_pdf(df, stats, output_pdf="informe_analisis.pdf"):
-    pdf = FPDF()
+    """Genera el informe PDF profesional de calidad de datos."""
+    pdf = InformePDF()
+    pdf.alias_nb_pages()
+    pdf.set_auto_page_break(True, margin=18)
     pdf.add_page()
-    pdf.set_font("Arial", "B", 16)
-    pdf.cell(0, 10, "Informe de Analista de Datos - Resultados de Limpieza", ln=1, align="C")
-    pdf.set_font("Arial", "I", 10)
-    pdf.cell(0, 8, f"Fecha de generación: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}", ln=1, align="R")
-    pdf.ln(2)
 
-    # 1. Sección de calidad de datos antes de la limpieza
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Calidad de Datos Inicial:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    # Asumimos que stats contiene información previa, si no, calculamos aquí
-    # Para este ejemplo, calculamos sobre el df ya limpio, pero en práctica se haría antes de limpiar
-    total_filas = stats.get("total_rows_original", stats["total_rows"])
-    pdf.cell(0, 8, f"- Total de filas originales: {total_filas}", ln=1)
-    # Número de celdas con ERROR, UNKNOWN y vacías (antes de limpiar)
-    # Aquí solo mostramos vacíos post-limpieza como referencia
-    pdf.cell(0, 8, f"- Celdas vacías tras limpieza: {df.isna().sum().sum()}", ln=1)
-    # Porcentaje de valores faltantes por columna
-    pdf.cell(0, 8, "Porcentaje de valores faltantes por columna:", ln=1)
-    for col, pct in (df.isna().mean() * 100).items():
-        pdf.cell(0, 8, f"  {col}: {pct:.2f}%", ln=1)
+    # ---------------------------------------------------------- portada
+    pdf.ln(6)
+    pdf.set_font("Helvetica", "B", 26)
+    pdf.set_text_color(15, 118, 110)
+    pdf.cell(0, 13, "Informe de calidad de datos", ln=True)
+    pdf.set_font("Helvetica", "", 13)
+    pdf.set_text_color(71, 85, 105)
+    pdf.cell(0, 8, "Resultados del pipeline de limpieza de transacciones", ln=True)
     pdf.ln(2)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(100, 116, 139)
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    pdf.cell(0, 6, f"Fecha de generación: {fecha}", ln=True)
+    pdf.cell(
+        0, 6,
+        f"Registros analizados: {_numero_miles(stats['total_rows'])} transacciones",
+        ln=True,
+    )
 
-    # 2. Sección de cambios realizados por columna
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Cambios realizados por columna:", ln=1)
-    pdf.set_font("Arial", "", 11)
-    cambios = [
-        ("Item", "Se imputó con 'Miscellaneous'"),
-        ("Price Per Unit", "Se imputó con moda/promedio por producto"),
-        ("Quantity", "Calculada a partir de otros campos si es posible"),
-        ("Total Spent", "Calculada si hay datos suficientes"),
-        ("Payment Method", "Se imputó con 'Not Specified'"),
-        ("Location", "Se imputó con 'Undefined'"),
-        ("Transaction Date", "Rellenada con fecha promedio"),
+    # Cajas de KPI
+    pdf.ln(6)
+    kpis = [
+        (_numero_miles(stats["total_rows"]), "Filas procesadas"),
+        (_numero_miles(stats["n_dupes"]), "Duplicados eliminados"),
+        (_numero_miles(stats["n_price_out"]), "Precios fuera de rango"),
+        (_numero_miles(stats["n_qty_out"]), "Cantidades fuera de rango"),
     ]
-    for col, mod in cambios:
-        pdf.cell(0, 8, f"- {col}: {mod}", ln=1)
-    pdf.ln(2)
+    ancho_caja, alto_caja, y0 = 45, 22, pdf.get_y()
+    for i, (valor, etiqueta) in enumerate(kpis):
+        x = 10 + i * (ancho_caja + 3.33)
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_draw_color(226, 232, 240)
+        pdf.rect(x, y0, ancho_caja, alto_caja, "DF")
+        pdf.set_xy(x, y0 + 4)
+        pdf.set_font("Helvetica", "B", 15)
+        pdf.set_text_color(15, 118, 110)
+        pdf.cell(ancho_caja, 8, valor, align="C")
+        pdf.set_xy(x, y0 + 13.5)
+        pdf.set_font("Helvetica", "", 7.5)
+        pdf.set_text_color(100, 116, 139)
+        pdf.cell(ancho_caja, 5, etiqueta, align="C")
+    pdf.set_xy(10, y0 + alto_caja + 8)
+    pdf.set_text_color(30, 41, 59)
 
-    # 3. Estadísticas descriptivas extendidas
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Estadísticas descriptivas extendidas:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    for col in ["Price Per Unit", "Quantity"]:
-        if col in df.columns:
-            pdf.cell(0, 8, f"{col}:", ln=1)
-            pdf.cell(0, 8, f"  Media: {df[col].mean():.2f}", ln=1)
-            pdf.cell(0, 8, f"  Mediana: {df[col].median():.2f}", ln=1)
-            pdf.cell(0, 8, f"  Mínimo: {df[col].min():.2f}", ln=1)
-            pdf.cell(0, 8, f"  Máximo: {df[col].max():.2f}", ln=1)
-            pdf.cell(0, 8, f"  Desviación estándar: {df[col].std():.2f}", ln=1)
-            pdf.cell(0, 8, f"  Percentil 25%: {df[col].quantile(0.25):.2f}", ln=1)
-            pdf.cell(0, 8, f"  Percentil 75%: {df[col].quantile(0.75):.2f}", ln=1)
-    pdf.ln(2)
+    n_celdas_vacias = int(df.isna().sum().sum())
+    _sub(pdf, "Resumen ejecutivo")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(51, 65, 85)
+    pdf.multi_cell(
+        0, 5.5,
+        f"Este informe documenta la limpieza aplicada sobre "
+        f"{_numero_miles(stats['total_rows'])} transacciones de venta. El pipeline "
+        f"normalizó formatos numéricos, imputó valores faltantes con criterios "
+        f"reproducibles, validó rangos de precio y cantidad, completó fechas "
+        f"vacías y eliminó duplicados. Al cierre quedaron "
+        f"{_numero_miles(n_celdas_vacias)} celdas vacías, "
+        f"{_numero_miles(stats['n_price_out'])} precios y "
+        f"{_numero_miles(stats['n_qty_out'])} cantidades fuera de rango "
+        f"corregidos, y {_numero_miles(stats['n_dupes'])} filas duplicadas "
+        f"eliminadas. El resultado es un dataset apto para análisis "
+        f"estadístico y modelado.",
+    )
 
-    # 4. Visualizaciones adicionales
-    # Boxplot de precios y cantidades
-    import matplotlib.pyplot as plt
-    if "Price Per Unit" in df.columns:
-        plt.figure(figsize=(5,2))
-        df["Price Per Unit"].dropna().plot.box()
-        plt.title("Boxplot Price Per Unit")
-        plt.tight_layout()
-        plt.savefig("boxplot_price_per_unit.png")
-        plt.close()
-        pdf.image("boxplot_price_per_unit.png", w=90)
-        pdf.ln(2)
-    if "Quantity" in df.columns:
-        plt.figure(figsize=(5,2))
-        df["Quantity"].dropna().plot.box()
-        plt.title("Boxplot Quantity")
-        plt.tight_layout()
-        plt.savefig("boxplot_quantity.png")
-        plt.close()
-        pdf.image("boxplot_quantity.png", w=90)
-        pdf.ln(2)
-    # Barras de ubicaciones más frecuentes
+    # -------------------------------------------------- 1. perfil
+    _seccion(pdf, 1, "Perfil del dataset")
+    _tabla(
+        pdf,
+        ["Concepto", "Detalle"],
+        [
+            ["Transacciones procesadas", _numero_miles(stats["total_rows"])],
+            ["Columnas de entrada", str(len(df.columns))],
+            ["Celdas vacías tras la limpieza", _numero_miles(n_celdas_vacias)],
+            ["Fechas vacías detectadas", _numero_miles(stats["n_fecha_vacia"])],
+            [
+                "Fecha promedio utilizada",
+                stats.get("fecha_promedio_str") or "No aplica",
+            ],
+        ],
+        [80, 110],
+    )
+    pdf.ln(1)
+    pdf.set_font("Helvetica", "I", 8.5)
+    pdf.set_text_color(100, 116, 139)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(0, 4.5, "Columnas: " + ", ".join(str(c) for c in df.columns))
+    pdf.set_text_color(30, 41, 59)
+
+    # ------------------------------------------- 2. acciones aplicadas
+    _seccion(pdf, 2, "Acciones de limpieza aplicadas")
+    _tabla(
+        pdf,
+        ["Columna", "Acción aplicada"],
+        [
+            ["Item", "Vacíos imputados con 'Miscellaneous'"],
+            ["Quantity", "Se deriva de Total Spent ÷ Price Per Unit si falta"],
+            ["Price Per Unit", "Se imputa con la moda del mismo producto"],
+            ["Total Spent", "Siempre se recalcula como Quantity × Price Per Unit"],
+            ["Payment Method", "Vacíos imputados con 'Not Specified'"],
+            ["Location", "Vacíos imputados con 'Undefined'"],
+            ["Transaction Date", "Vacías completadas con la fecha promedio"],
+            ["Date_status", "Columna técnica eliminada del dataset"],
+            ["Duplicados", "Filas exactamente repetidas eliminadas"],
+        ],
+        [50, 140],
+    )
+
+    # ------------------------------------------- 3. indicadores
+    _seccion(pdf, 3, "Indicadores de calidad")
+    _tabla(
+        pdf,
+        ["Indicador", "Valor"],
+        [
+            ["Filas totales procesadas", _numero_miles(stats["total_rows"])],
+            ["Duplicados eliminados", _numero_miles(stats["n_dupes"])],
+            ["Fechas vacías detectadas", _numero_miles(stats["n_fecha_vacia"])],
+            ["Precios fuera de rango corregidos", _numero_miles(stats["n_price_out"])],
+            ["Cantidades fuera de rango corregidas", _numero_miles(stats["n_qty_out"])],
+            ["Celdas vacías restantes", _numero_miles(n_celdas_vacias)],
+        ],
+        [130, 60],
+    )
+
+    # ------------------------------------------- 4. estadísticas
+    if {"Price Per Unit", "Quantity"} <= set(df.columns):
+        _seccion(pdf, 4, "Estadísticas descriptivas")
+        calculos = [
+            ("Media", lambda s: s.mean()),
+            ("Mediana", lambda s: s.median()),
+            ("Mínimo", lambda s: s.min()),
+            ("Máximo", lambda s: s.max()),
+            ("Desviación estándar", lambda s: s.std()),
+            ("Percentil 25%", lambda s: s.quantile(0.25)),
+            ("Percentil 75%", lambda s: s.quantile(0.75)),
+        ]
+        filas = []
+        for nombre, calc in calculos:
+            precio = calc(df["Price Per Unit"].dropna())
+            cantidad = calc(df["Quantity"].dropna())
+            filas.append([nombre, f"{precio:.2f}", f"{cantidad:.2f}"])
+        _tabla(
+            pdf,
+            ["Estadística", "Price Per Unit", "Quantity"],
+            filas,
+            [70, 60, 60],
+        )
+
+    # ------------------------------------------- 5. visualizaciones
+    _seccion(pdf, 5, "Visualizaciones")
+    visuales = [
+        ("price_per_unit_hist.png", "Distribución de precios por unidad"),
+        ("quantity_hist.png", "Distribución de cantidades"),
+        ("payment_method_bar.png", "Transacciones por método de pago"),
+        ("top_locations.png", "Ubicaciones con más transacciones"),
+        ("transacciones_por_mes.png", "Evolución mensual de transacciones"),
+        ("boxplot_price_per_unit.png", "Dispersión de precios (boxplot)"),
+        ("boxplot_quantity.png", "Dispersión de cantidades (boxplot)"),
+    ]
+    for archivo, titulo in visuales:
+        if not Path(archivo).exists():
+            continue
+        if pdf.get_y() > 170:
+            pdf.add_page()
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.set_text_color(15, 118, 110)
+        pdf.cell(0, 6, titulo, ln=True)
+        y_img = pdf.get_y()
+        ancho_img = 135
+        arr = plt.imread(archivo)
+        alto_img = ancho_img * arr.shape[0] / arr.shape[1]
+        pdf.image(archivo, x=(210 - ancho_img) / 2, w=ancho_img)
+        pdf.set_y(y_img + alto_img + 2)
+        pdf.set_font("Helvetica", "I", 8.5)
+        pdf.set_text_color(100, 116, 139)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(0, 4.5, EXPLICACIONES_GRAFICOS.get(archivo, ""))
+        pdf.ln(4)
+
+    # ------------------------------------------- 6. análisis por categoría
     if "Location" in df.columns:
-        plt.figure(figsize=(6,3))
-        df["Location"].value_counts().head(10).plot(kind="bar")
-        plt.title("Top 10 Ubicaciones")
-        plt.tight_layout()
-        plt.savefig("top_locations.png")
-        plt.close()
-        pdf.image("top_locations.png", w=120)
-        pdf.ln(2)
-    # Serie temporal de transacciones por mes
-    if "Transaction Date" in df.columns:
-        fechas = pd.to_datetime(df["Transaction Date"], format="%d/%m/%y", errors="coerce")
-        if not fechas.isna().all():
-            trans_mes = fechas.dropna().dt.to_period("M").value_counts().sort_index()
-            plt.figure(figsize=(7,3))
-            trans_mes.plot()
-            plt.title("Transacciones por Mes")
-            plt.xlabel("Mes")
-            plt.ylabel("Cantidad")
-            plt.tight_layout()
-            plt.savefig("transacciones_por_mes.png")
-            plt.close()
-            pdf.image("transacciones_por_mes.png", w=120)
-            pdf.ln(2)
+        _seccion(pdf, 6, "Análisis por categoría")
+        _sub(pdf, "Top 5 ubicaciones")
+        resumen_loc = (
+            df.groupby("Location")
+            .agg(
+                transacciones=("Item", "count"),
+                gasto_total=("Total Spent", "sum"),
+                gasto_promedio=("Total Spent", "mean"),
+            )
+            .sort_values("transacciones", ascending=False)
+            .head(5)
+        )
+        _tabla(
+            pdf,
+            ["Ubicación", "Transacciones", "Gasto total", "Gasto promedio"],
+            [
+                [
+                    loc,
+                    _numero_miles(int(row["transacciones"])),
+                    f"{row['gasto_total']:.2f}",
+                    f"{row['gasto_promedio']:.2f}",
+                ]
+                for loc, row in resumen_loc.iterrows()
+            ],
+            [55, 45, 45, 45],
+        )
+        if "Payment Method" in df.columns:
+            _sub(pdf, "Top 5 métodos de pago")
+            resumen_pay = (
+                df.groupby("Payment Method")
+                .agg(
+                    transacciones=("Item", "count"),
+                    gasto_total=("Total Spent", "sum"),
+                    gasto_promedio=("Total Spent", "mean"),
+                )
+                .sort_values("transacciones", ascending=False)
+                .head(5)
+            )
+            _tabla(
+                pdf,
+                ["Método de pago", "Transacciones", "Gasto total", "Gasto promedio"],
+                [
+                    [
+                        met,
+                        _numero_miles(int(row["transacciones"])),
+                        f"{row['gasto_total']:.2f}",
+                        f"{row['gasto_promedio']:.2f}",
+                    ]
+                    for met, row in resumen_pay.iterrows()
+                ],
+                [55, 45, 45, 45],
+            )
 
-    # 5. Indicadores de calidad post-limpieza
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Indicadores de calidad post-limpieza:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    post_na_percent = df.isna().mean() * 100
-    for col, pct in post_na_percent.items():
-        pdf.cell(0, 8, f"{col}: {pct:.2f}% vacíos", ln=1)
-    pdf.ln(2)
-
-    # 6. Análisis por categoría
-    if "Location" in df.columns:
-        pdf.set_font("Arial", "B", 12)
-        pdf.cell(0, 8, "Resumen por ubicación (Top 5):", ln=1)
-        pdf.set_font("Arial", "", 11)
-        resumen_loc = df.groupby("Location").agg(
-            transacciones=("Item", "count"),
-            gasto_total=("Total Spent", "sum"),
-            gasto_promedio=("Total Spent", "mean")
-        ).sort_values("transacciones", ascending=False).head(5)
-        for loc, row in resumen_loc.iterrows():
-            pdf.cell(0, 8, f"{loc}: {int(row['transacciones'])} trans., Total: {row['gasto_total']:.2f}, Prom: {row['gasto_promedio']:.2f}", ln=1)
-        pdf.ln(2)
-    if "Payment Method" in df.columns:
-        pdf.set_font("Arial", "B", 12)
-        pdf.cell(0, 8, "Resumen por método de pago (Top 5):", ln=1)
-        pdf.set_font("Arial", "", 11)
-        resumen_pay = df.groupby("Payment Method").agg(
-            transacciones=("Item", "count"),
-            gasto_total=("Total Spent", "sum"),
-            gasto_promedio=("Total Spent", "mean")
-        ).sort_values("transacciones", ascending=False).head(5)
-        for met, row in resumen_pay.iterrows():
-            pdf.cell(0, 8, f"{met}: {int(row['transacciones'])} trans., Total: {row['gasto_total']:.2f}, Prom: {row['gasto_promedio']:.2f}", ln=1)
-        pdf.ln(2)
-
-    # 7. Hallazgos clave (bullet points)
-    pdf.set_font("Arial", "B", 12)
-    # Evita emojis Unicode que no soporta FPDF/latin-1
-    pdf.cell(0, 8, "Hallazgos clave:", ln=1)
-    pdf.set_font("Arial", "", 12)
+    # ------------------------------------------- 7. hallazgos
+    _seccion(pdf, 7, "Hallazgos clave")
     undefined_pct = 0
     if "Location" in df.columns:
         undefined_pct = (df["Location"] == "Undefined").mean() * 100
     no_payment_pct = 0
     if "Payment Method" in df.columns:
         no_payment_pct = (df["Payment Method"] == "Not Specified").mean() * 100
-    no_date_pct = stats["n_fecha_vacia"] / stats["total_rows"] * 100 if stats["total_rows"] > 0 else 0
-    gasto_promedio_pay = df.groupby("Payment Method")["Total Spent"].mean().sort_values(ascending=False)
-    top_pay = gasto_promedio_pay.head(2).index.tolist()
-    pdf.multi_cell(0, 8, (
-        f"- El {undefined_pct:.1f}% de las transacciones no tienen ubicación registrada ('Undefined').\n"
-        f"- {', '.join(top_pay)} son los métodos de pago con mayor gasto promedio.\n"
-        f"- Más del {no_date_pct:.1f}% de los registros carecían de fecha válida y fueron imputados.\n"
-        f"- El {no_payment_pct:.1f}% de las transacciones no tienen método de pago definido ('Not Specified')."
-    ))
-    pdf.ln(2)
+    no_date_pct = (
+        stats["n_fecha_vacia"] / stats["total_rows"] * 100
+        if stats["total_rows"] > 0
+        else 0
+    )
+    top_pay = (
+        df.groupby("Payment Method")["Total Spent"]
+        .mean()
+        .sort_values(ascending=False)
+        .head(2)
+        .index.tolist()
+    )
+    _bullets(
+        pdf,
+        [
+            f"El {undefined_pct:.1f}% de las transacciones no tienen ubicación "
+            f"registrada ('Undefined'); conviene revisar el punto de venta.",
+            f"{', '.join(top_pay)} son los métodos de pago con mayor gasto promedio.",
+            f"El {no_date_pct:.1f}% de los registros carecía de fecha válida y se "
+            f"completó con la fecha promedio del período.",
+            f"El {no_payment_pct:.1f}% de las transacciones no tienen método de "
+            f"pago definido ('Not Specified').",
+        ],
+    )
 
-    # 8. Análisis comparativo entre ubicaciones o métodos
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Analisis comparativo:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    if "Location" in df.columns:
-        gasto_prom_loc = df.groupby("Location")["Total Spent"].mean().sort_values(ascending=False)
-        if not gasto_prom_loc.empty:
-            top_loc = gasto_prom_loc.index[0]
-            pdf.multi_cell(0, 8, (
-                f"Las transacciones realizadas en '{top_loc}' tienen el mayor gasto promedio ({gasto_prom_loc.iloc[0]:.2f}), "
-                "lo que sugiere que los clientes en esa ubicación tienden a gastar más que en otras."
-            ))
-    pdf.ln(2)
+    # ------------------------------------------- 8. recomendaciones
+    _seccion(pdf, 8, "Recomendaciones del analista")
+    _bullets(
+        pdf,
+        [
+            "Estandarizar nombres de productos y métodos de pago en el sistema "
+            "de entrada para mejorar la consistencia.",
+            "Incentivar el uso de métodos de pago digitales, que presentan un "
+            "ticket promedio más alto.",
+            "Auditar las ubicaciones 'Undefined': podría haber un error de "
+            "registro en el punto de venta.",
+            "Implementar validaciones automáticas al momento del registro "
+            "(precio mínimo, fechas válidas) para evitar correcciones posteriores.",
+            "Explorar por qué una parte relevante de las transacciones carece de "
+            "método de pago definido; podría reflejar una falla en la interfaz "
+            "de captura.",
+        ],
+    )
 
-    # 9. Recomendaciones estratégicas del analista
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Recomendaciones del analista:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    pdf.multi_cell(0, 8, (
-        "- Estandarizar los nombres de productos y métodos de pago en el sistema de entrada para mejorar la consistencia.\n"
-        "- Incentivar el uso de métodos de pago digitales, ya que presentan un ticket promedio ligeramente más alto.\n"
-        "- Las ubicaciones con menos información ('Undefined') deben revisarse; podría haber un error de registro en el punto de venta.\n"
-        "- Implementar validaciones automáticas al momento del registro (precio mínimo, fechas válidas) para evitar errores.\n"
-        "- Explorar por qué más del 30% de las transacciones carecen de método de pago definido; podría reflejar una falla en la interfaz de captura."
-    ))
-    pdf.ln(2)
-
-    # 10. Conclusiones del analista
-    pdf.set_font("Arial", "B", 12)
-    pdf.cell(0, 8, "Conclusiones del analista:", ln=1)
-    pdf.set_font("Arial", "", 12)
-    pdf.multi_cell(0, 8, (
-        "El proceso de limpieza permitió transformar un dataset con múltiples inconsistencias en una base lista para análisis avanzado. "
-        "Se corrigieron valores erróneos, se imputaron datos faltantes y se detectaron patrones relevantes por ubicación y método de pago. "
-        "El dataset resultante es apto para análisis estadístico y modelado, aunque se recomienda seguir mejorando la captura de datos en origen y monitorear la calidad periódicamente."
-    ))
-    pdf.ln(2)
+    # ------------------------------------------- 9. conclusiones
+    _seccion(pdf, 9, "Conclusiones")
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_text_color(51, 65, 85)
+    pdf.multi_cell(
+        0, 5.5,
+        "El proceso de limpieza transformó un dataset con múltiples "
+        "inconsistencias en una base lista para análisis avanzado. Se corrigieron "
+        "valores erróneos, se imputaron datos faltantes con criterios "
+        "reproducibles y se detectaron patrones relevantes por ubicación y método "
+        "de pago. El dataset resultante es apto para análisis estadístico y "
+        "modelado; se recomienda mantener monitoreo periódico de calidad y "
+        "reforzar las validaciones en el origen de captura.",
+    )
 
     pdf.output(output_pdf)
     print(f"Informe PDF generado: {output_pdf}")

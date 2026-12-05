@@ -20,7 +20,11 @@ matplotlib.use("Agg")  # backend sin pantalla, antes de importar pyplot
 import pandas as pd
 import streamlit as st
 
-from inicio import clean_transaction_data, generar_informe_pdf
+from inicio import (
+    EXPLICACIONES_GRAFICOS,
+    clean_transaction_data,
+    generar_informe_pdf,
+)
 
 REPO_DIR = Path(__file__).resolve().parent
 SAMPLE_FILE = REPO_DIR / "db_for_cleanning.xlsx"
@@ -328,13 +332,155 @@ CUSTOM_CSS = """
 </style>
 """
 
+# Overrides para el modo oscuro (se agregan a CUSTOM_CSS cuando está activo)
+DARK_CSS = """
+<style>
+.stApp {
+  background-color: #0b1220 !important;
+  color: #cbd5e1 !important;
+}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+  color: #f8fafc !important;
+}
+[data-testid="stAppViewBlockContainer"] p,
+[data-testid="stAppViewBlockContainer"] li,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li {
+  color: #cbd5e1 !important;
+}
+[data-testid="stCaptionContainer"] {
+  color: #94a3b8 !important;
+}
+hr { border-color: #263449 !important; }
+
+/* Bloques propios */
+.p-title { color: #e2e8f0 !important; }
+.p-hint, .p-sub { color: #94a3b8 !important; }
+.p-schema {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+}
+.p-schema th {
+  color: #94a3b8 !important;
+  border-bottom-color: #263449 !important;
+}
+.p-schema td {
+  color: #cbd5e1 !important;
+  border-bottom-color: #1c2941 !important;
+}
+.p-schema code {
+  background: #1c2941 !important;
+  color: #5eead4 !important;
+}
+.p-rules span {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+  color: #cbd5e1 !important;
+}
+
+/* Métricas */
+[data-testid="stMetric"] {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+}
+[data-testid="stMetricLabel"] { color: #94a3b8 !important; }
+[data-testid="stMetricValue"] { color: #f8fafc !important; }
+
+/* Botones */
+[data-testid="stBaseButton-secondary"],
+.stButton button[kind="secondary"] {
+  background: transparent !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+[data-testid="stDownloadButton"] button {
+  background: transparent !important;
+  border-color: #0f766e !important;
+  color: #2dd4bf !important;
+}
+[data-testid="stDownloadButton"] button:hover {
+  background: #0f2f2e !important;
+  color: #5eead4 !important;
+}
+
+/* Carga de archivo */
+[data-testid="stFileUploaderDropzone"] {
+  background: #111c30 !important;
+  border-color: #475569 !important;
+}
+
+/* Alertas */
+[data-testid="stSuccess"] {
+  background: #052e2b !important;
+  border-color: #115e59 !important;
+  color: #5eead4 !important;
+}
+[data-testid="stInfo"] {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+  color: #cbd5e1 !important;
+}
+[data-testid="stError"] {
+  background: #2d1215 !important;
+  border-color: #7f1d1d !important;
+  color: #fca5a5 !important;
+}
+[data-testid="stWarning"] {
+  background: #2a2110 !important;
+  border-color: #78350f !important;
+  color: #fcd34d !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+  background-color: #0f172a !important;
+}
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] li,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] a {
+  color: #cbd5e1 !important;
+}
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+  color: #f8fafc !important;
+}
+
+/* Expander y registro (log) */
+[data-testid="stExpander"] {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+}
+[data-testid="stExpander"] summary { color: #e2e8f0 !important; }
+[data-testid="stText"], pre {
+  background: #0f172a !important;
+  color: #cbd5e1 !important;
+}
+
+/* Inputs */
+[data-baseweb="input"], [data-baseweb="select"] {
+  background-color: #111c30 !important;
+  border-color: #334155 !important;
+}
+[data-baseweb="input"] input,
+[data-baseweb="select"] input {
+  color: #e2e8f0 !important;
+}
+[data-baseweb="menu"] { background: #111c30 !important; }
+[data-baseweb="menu"] li { color: #e2e8f0 !important; }
+
+/* Tabla de datos */
+[data-testid="stDataFrame"] { border-color: #334155 !important; }
+[data-testid="stDataFrameHeader"] { color: #e2e8f0 !important; }
+</style>
+"""
+
 st.set_page_config(
     page_title="Limpieza de datos de ventas",
     page_icon="🧹",
     layout="wide",
 )
-
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 def step_header(numero: int, titulo: str, hint: str | None = None) -> None:
@@ -390,10 +536,11 @@ def render_schema() -> None:
     st.markdown(f'<div class="p-rules">{reglas}</div>', unsafe_allow_html=True)
 
 
-def preparar_workdir(datos: bytes) -> Path:
-    """Crea un directorio temporal de trabajo con el Excel a procesar."""
+def preparar_workdir(datos: bytes, nombre: str) -> Path:
+    """Crea un directorio temporal de trabajo con el archivo a procesar."""
     workdir = Path(tempfile.mkdtemp(prefix="limpieza-"))
-    (workdir / "datos.xlsx").write_bytes(datos)
+    ext = Path(nombre).suffix.lower() or ".xlsx"
+    (workdir / f"datos{ext}").write_bytes(datos)
     return workdir
 
 
@@ -435,10 +582,15 @@ def reiniciar():
 
 # ---------------------------------------------------------------- lateral
 with st.sidebar:
+    st.toggle(
+        "🌙 Modo oscuro",
+        key="dark_mode",
+        help="Alterna entre el tema claro y el tema oscuro",
+    )
     st.markdown("### Cómo funciona")
     st.markdown(
         "1. **Revisa el esquema** que debe tener tu archivo.\n\n"
-        "2. **Sube tu Excel** (o usa el de ejemplo) y elige la hoja.\n\n"
+        "2. **Sube tu Excel o CSV** (o usa el de ejemplo) y elige la hoja.\n\n"
         "3. **Ejecuta la limpieza** y descarga los resultados."
     )
     st.markdown("### Sobre tus datos")
@@ -452,6 +604,12 @@ with st.sidebar:
         "data-cleaning-sales-pipeline)"
     )
 
+# CSS según el tema elegido (claro u oscuro)
+st.markdown(
+    CUSTOM_CSS + (DARK_CSS if st.session_state.get("dark_mode") else ""),
+    unsafe_allow_html=True,
+)
+
 # ---------------------------------------------------------------- hero
 st.markdown(
     """
@@ -464,7 +622,7 @@ st.markdown(
         un informe PDF descargables al instante.
       </p>
       <div class="p-chips">
-        <span>Entrada: Excel .xlsx</span>
+        <span>Entrada: Excel .xlsx · CSV</span>
         <span>Limpieza + validación + imputación</span>
         <span>Salidas: Excel · PDF · gráficos</span>
       </div>
@@ -477,9 +635,9 @@ st.markdown(
 step_header(
     1,
     "Qué debe contener tu archivo",
-    "El pipeline espera un Excel con estas 7 columnas, con el nombre exacto "
-    "y en inglés. Puedes tenerlas en cualquier orden y con filas vacías: el "
-    "pipeline las corrige.",
+    "El pipeline espera un archivo `.xlsx` o `.csv` con estas 7 columnas, con "
+    "el nombre exacto y en inglés. Puedes tenerlas en cualquier orden y con "
+    "filas vacías: el pipeline las corrige.",
 )
 render_schema()
 
@@ -487,16 +645,16 @@ render_schema()
 step_header(
     2,
     "Carga y configuración",
-    "Sube un archivo `.xlsx` o usa el dataset de ejemplo del repositorio "
-    "(10.000 transacciones con problemas típicos de calidad).",
+    "Sube un archivo `.xlsx` o `.csv` o usa el dataset de ejemplo del "
+    "repositorio (10.000 transacciones con problemas típicos de calidad).",
 )
 
 col_fuente, col_hoja = st.columns([3, 2], gap="medium")
 
 with col_fuente:
     fuente = st.file_uploader(
-        "Archivo Excel de transacciones",
-        type=["xlsx"],
+        "Archivo de transacciones (.xlsx o .csv)",
+        type=["xlsx", "csv"],
         help=(
             "Columnas requeridas: "
             + COLUMNAS_ESPERADAS
@@ -524,10 +682,15 @@ if "datos_bytes" not in st.session_state:
     st.stop()
 
 if "workdir" not in st.session_state:
-    workdir = preparar_workdir(st.session_state["datos_bytes"])
-    archivo = workdir / "datos.xlsx"
+    workdir = preparar_workdir(
+        st.session_state["datos_bytes"], st.session_state["datos_nombre"]
+    )
+    archivo = workdir / f"datos{Path(st.session_state['datos_nombre']).suffix.lower() or '.xlsx'}"
     try:
-        hojas = pd.ExcelFile(archivo).sheet_names
+        if archivo.suffix.lower() == ".csv":
+            hojas = []  # el CSV no tiene hojas
+        else:
+            hojas = pd.ExcelFile(archivo).sheet_names
     except Exception as exc:
         st.error(f"No se pudo leer el archivo: {exc}")
         reiniciar()
@@ -540,12 +703,17 @@ workdir = Path(st.session_state["workdir"])
 archivo = Path(st.session_state["archivo"])
 hojas = st.session_state["hojas"]
 
-with col_hoja:
-    hoja = st.selectbox(
-        "Hoja con las transacciones",
-        hojas,
-        index=hojas.index("Hoja1") if "Hoja1" in hojas else 0,
-    )
+if hojas:
+    with col_hoja:
+        hoja = st.selectbox(
+            "Hoja con las transacciones",
+            hojas,
+            index=hojas.index("Hoja1") if "Hoja1" in hojas else 0,
+        )
+else:
+    hoja = None
+    with col_hoja:
+        st.caption("Archivo CSV: no requiere selección de hoja.")
 
 c1, c2 = st.columns([4, 1])
 with c1:
@@ -569,7 +737,7 @@ if st.button("Ejecutar limpieza", type="primary", width="stretch"):
             df, stats, log = ejecutar_pipeline(workdir, archivo, hoja)
         except KeyError as exc:
             st.error(
-                f"Falta la columna {exc}. El pipeline espera un Excel con las "
+                f"Falta la columna {exc}. El pipeline espera un archivo con las "
                 f"columnas: {COLUMNAS_ESPERADAS}."
             )
             st.stop()
@@ -597,8 +765,8 @@ stats = resultado["stats"]
 step_header(
     4,
     "Resultados",
-    "Descarga el Excel limpio, el informe PDF o el paquete completo con "
-    "los gráficos.",
+    "Descarga el archivo limpio (Excel o CSV), el informe PDF o el paquete "
+    "completo con los gráficos.",
 )
 
 st.success("Limpieza completada. Tus archivos están listos para descargar.")
@@ -613,18 +781,23 @@ r2[0].metric("Precios fuera de rango", stats["n_price_out"])
 r2[1].metric("Cantidades fuera de rango", stats["n_qty_out"])
 r2[2].metric("Fechas vacías", stats["n_fecha_vacia"])
 
-excel_limpio = workdir / "datos_CLEANED.xlsx"
+excel_limpio = next(
+    (p for p in (workdir / "datos_CLEANED.xlsx", workdir / "datos_CLEANED.csv")
+     if p.exists()),
+    None,
+)
 informe_pdf = workdir / "informe_analisis.pdf"
 
 sub_header("Descargas")
 d1, d2, d3 = st.columns(3)
 
-if excel_limpio.exists():
+if excel_limpio is not None:
+    es_csv = excel_limpio.suffix.lower() == ".csv"
     d1.download_button(
-        "⬇️ Excel limpio",
+        "⬇️ Archivo limpio" if es_csv else "⬇️ Excel limpio",
         data=excel_limpio.read_bytes(),
-        file_name="datos_CLEANED.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        file_name=excel_limpio.name,
+        mime="text/csv" if es_csv else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )
 
@@ -657,6 +830,9 @@ for i in range(0, len(existentes), 3):
             with st.container(border=True):
                 st.markdown(f"**{titulo}**")
                 st.image(str(workdir / nombre), width="stretch")
+                explicacion = EXPLICACIONES_GRAFICOS.get(nombre)
+                if explicacion:
+                    st.caption(explicacion)
 
 with st.expander("Lo que se hizo en esta ejecución"):
     st.text(resultado["log"])
