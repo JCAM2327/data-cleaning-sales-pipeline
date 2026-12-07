@@ -10,3 +10,13 @@ env/
 Thumbs.db
 .idea/
 .vscode/
+
+# Artefactos generados por el pipeline (se regeneran con `python inicio.py`)
+*_CLEANED.*
+boxplot_price_per_unit.png
+boxplot_quantity.png
+payment_method_bar.png
+price_per_unit_hist.png
+quantity_hist.png
+top_locations.png
+transacciones_por_mes.png

@@ -1,9 +1,9 @@
 """
 App Streamlit del pipeline de limpieza de datos de ventas.
 
-Reutiliza la lógica de `inicio.py`: sube un Excel (o usa el dataset de ejemplo
-del repositorio), ejecuta la limpieza completa y ofrece los resultados
-(Excel limpio, informe PDF y gráficos) para descarga.
+Reutiliza la lógica de `inicio.py`: sube un Excel o un CSV (o usa el dataset
+de ejemplo del repositorio), ejecuta la limpieza completa y ofrece los
+resultados (archivo limpio, informe PDF y gráficos) para descarga.
 """
 
 import io
@@ -318,16 +318,45 @@ CUSTOM_CSS = """
   background: #f8fafc !important;
 }
 
-/* ---------- Alertas ---------- */
-[data-testid="stSuccess"] {
-  background: #f0fdfa !important;
-  border: 1px solid #99f6e4 !important;
-  color: #115e59 !important;
+/* ---------- Alertas (testid real: stAlertContainer > stAlertContent*) ---------- */
+[data-testid="stAlertContainer"] {
+  border-radius: 10px;
+  border-width: 1px;
 }
-[data-testid="stInfo"] {
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  color: #475569 !important;
+[data-testid="stAlertContentSuccess"] { color: #0f766e !important; }
+[data-testid="stAlertContentInfo"] { color: #475569 !important; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 700px) {
+  [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+  }
+  [data-testid="stColumn"] {
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+  .p-hero {
+    padding: 20px 16px !important;
+    border-radius: 12px;
+  }
+  .p-chips span {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+  }
+  .p-schema {
+    padding: 4px 10px 10px;
+  }
+  .p-schema table {
+    font-size: 0.78rem;
+  }
+  .p-schema th,
+  .p-schema td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .p-step {
+    margin-top: 26px;
+  }
 }
 </style>
 """
@@ -407,28 +436,36 @@ hr { border-color: #263449 !important; }
 [data-testid="stFileUploaderDropzone"] {
   background: #111c30 !important;
   border-color: #475569 !important;
-}
-
-/* Alertas */
-[data-testid="stSuccess"] {
-  background: #052e2b !important;
-  border-color: #115e59 !important;
-  color: #5eead4 !important;
-}
-[data-testid="stInfo"] {
-  background: #111c30 !important;
-  border-color: #263449 !important;
   color: #cbd5e1 !important;
 }
-[data-testid="stError"] {
-  background: #2d1215 !important;
-  border-color: #7f1d1d !important;
-  color: #fca5a5 !important;
+[data-testid="stFileUploaderDropzone"] p,
+[data-testid="stFileUploaderDropzone"] span,
+[data-testid="stFileUploaderDropzone"] label,
+[data-testid="stFileUploaderDropzone"] strong {
+  color: #cbd5e1 !important;
 }
-[data-testid="stWarning"] {
-  background: #2a2110 !important;
-  border-color: #78350f !important;
-  color: #fcd34d !important;
+[data-testid="stFileUploaderDropzone"] svg {
+  color: #94a3b8 !important;
+  stroke: #94a3b8 !important;
+}
+
+/* Alertas (testid real: stAlertContainer > stAlertContent*) */
+[data-testid="stAlertContainer"] {
+  background: #111c30 !important;
+  border-color: #263449 !important;
+}
+[data-testid="stAlertContentSuccess"] { color: #5eead4 !important; }
+[data-testid="stAlertContentInfo"] { color: #7dd3fc !important; }
+[data-testid="stAlertContentError"] { color: #fca5a5 !important; }
+[data-testid="stAlertContentWarning"] { color: #fcd34d !important; }
+[data-testid="stAlertContainer"] p,
+[data-testid="stAlertContainer"] li,
+[data-testid="stAlertContainer"] span {
+  color: inherit !important;
+}
+[data-testid="stAlertContainer"] svg {
+  color: inherit !important;
+  stroke: currentColor !important;
 }
 
 /* Sidebar */
@@ -452,10 +489,42 @@ hr { border-color: #263449 !important; }
   background: #111c30 !important;
   border-color: #263449 !important;
 }
-[data-testid="stExpander"] summary { color: #e2e8f0 !important; }
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary span {
+  color: #e2e8f0 !important;
+}
+[data-testid="stExpander"] summary:hover {
+  background: #1c2941 !important;
+}
+[data-testid="stExpander"] summary svg {
+  color: #94a3b8 !important;
+  stroke: currentColor !important;
+}
 [data-testid="stText"], pre {
   background: #0f172a !important;
   color: #cbd5e1 !important;
+}
+[data-testid="stText"] pre,
+[data-testid="stText"] pre span,
+[data-testid="stText"] code,
+[data-testid="stText"] span {
+  color: #cbd5e1 !important;
+}
+
+/* Botón de colapsar sidebar y chevron de selects */
+[data-testid="stSidebarCollapseButton"],
+[data-testid="stBaseButton-headerNoPadding"],
+[data-testid="stBaseButton-headerNoPadding"] span {
+  color: #94a3b8 !important;
+}
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stBaseButton-headerNoPadding"] svg {
+  color: #94a3b8 !important;
+  stroke: currentColor !important;
+}
+[data-baseweb="select"] svg {
+  color: #94a3b8 !important;
+  stroke: currentColor !important;
 }
 
 /* Inputs */
@@ -774,7 +843,7 @@ st.success("Limpieza completada. Tus archivos están listos para descargar.")
 sub_header("Resumen de la ejecución")
 r1 = st.columns(3)
 r1[0].metric("Filas procesadas", f"{stats['total_rows']:,}")
-r1[1].metric("Celdas corregidas", f"{stats['n_na']:,}")
+r1[1].metric("Celdas imputadas", f"{stats.get('n_imputed', 0):,}")
 r1[2].metric("Duplicados eliminados", stats["n_dupes"])
 r2 = st.columns(3)
 r2[0].metric("Precios fuera de rango", stats["n_price_out"])

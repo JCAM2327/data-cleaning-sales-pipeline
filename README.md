@@ -14,7 +14,7 @@ Este proyecto automatiza la limpieza, validación y análisis de una base de dat
 - Generación automática de gráficos (histogramas, barras, boxplots y serie temporal) con una explicación breve de cada uno.
 - Exportación de resultados limpios respetando el formato de entrada (`.xlsx` → `*_CLEANED.xlsx`, `.csv` → `*_CLEANED.csv`).
 - Informe PDF profesional con portada, indicadores clave, secciones numeradas y tablas con estilo.
-- Sección de recomendaciones y conclusiones personalizadas en el informe.
+- Sección de recomendaciones y conclusiones en el informe; la sugerencia de método de pago se calcula a partir de los datos de cada ejecución.
 
 ## Instalación
 
@@ -34,7 +34,9 @@ pip install -r requirements.txt
 ## Uso
 
 1. Ubica tu archivo `.xlsx` o `.csv` con datos sucios en el directorio raíz del proyecto.
-2. Ejecuta el script `python inicio.py`.
+2. Ejecuta el script:
+   - `python inicio.py` → procesa el dataset de ejemplo (`db_for_cleanning.xlsx`).
+   - `python inicio.py tu_archivo.csv` → procesa tu propio archivo (acepta `.xlsx` o `.csv`).
 3. Se generarán:
    - Un archivo limpio (`*_CLEANED.xlsx` o `*_CLEANED.csv`, según la entrada)
    - Gráficos en PNG
@@ -60,7 +62,7 @@ El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin 
 streamlit run app.py
 ```
 
-Se abre en `http://localhost:8501`. La misma app se puede publicar gratis en [Streamlit Community Cloud](https://share.streamlit.io/) conectando este repositorio de GitHub.
+Se abre en `http://localhost:8501`. Hay una **demo publicada** en [Streamlit Community Cloud](https://data-cleaning-sales-pipeline-cstkpehxebzatak39bej6r.streamlit.app); para publicarla gratis conecta este repositorio en [share.streamlit.io](https://share.streamlit.io/).
 
 ## Motivación
 
@@ -68,9 +70,9 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 
 ## Requisitos
 
-- Python 3.7 o superior
+- Python 3.10 o superior
 - Compatible con Windows, macOS y Linux
-- Excel para visualizar los archivos generados
+- Excel o cualquier lector de CSV para visualizar los archivos generados
 
 ## Próximos pasos / Roadmap
 
@@ -120,7 +122,7 @@ Este proyecto está bajo la licencia [MIT](LICENSE). Puedes usarlo, modificarlo 
 ---
 
 Autor: José Mondragón  
-Contacto: [www.linkedin.com/in/josé-mondragón-pylq](https://www.linkedin.com/in/jos%C3%A9-mondrag%C3%B3n-pylq/)
+Contacto: [LinkedIn](https://www.linkedin.com/in/jose-mondragon-ds-iq/)
 
 ---
 

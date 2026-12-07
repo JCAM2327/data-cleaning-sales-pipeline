@@ -1,5 +1,6 @@
 from datetime import datetime
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -83,6 +84,9 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     print("Reemplazando ERROR y UNKNOWN por celdas vacías...")
     cols_to_clean = ['Item', 'Quantity', 'Price Per Unit', 'Total Spent', 
                      'Payment Method', 'Location', 'Transaction Date']
+    n_error_unknown = int(
+        df[cols_to_clean].isin(['ERROR', 'UNKNOWN']).any(axis=1).sum()
+    )
     df[cols_to_clean] = df[cols_to_clean].replace(['ERROR', 'UNKNOWN'], '')
 
     # 2. CORRECCIÓN DE FORMATOS NUMÉRICOS
@@ -95,10 +99,13 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
         .apply(pd.to_numeric, errors='coerce')
     )
     df['Quantity'] = pd.to_numeric(df['Quantity'].replace('', pd.NA), errors='coerce')
+    # Conservar el total original del archivo: sirve para derivar Quantity si falta
+    total_original = pd.to_numeric(df['Total Spent'], errors='coerce')
     df['Total Spent'] = df['Quantity'] * df['Price Per Unit']
 
     # 3. IMPUTACIÓN DE VALORES FALTANTES
     print("Imputando valores faltantes...")
+    na_antes = int(df.isna().sum().sum())
     df['Item'] = df['Item'].replace('', pd.NA).fillna('Miscellaneous')
     df['Payment Method'] = df['Payment Method'].replace('', pd.NA).fillna('Not Specified')
     df['Payment Method'] = df['Payment Method'].replace('Miscellaneous', 'Not Specified')
@@ -118,9 +125,10 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
                 df.at[idx, 'Total Spent'] = df.at[idx, 'Price Per Unit'] * df.at[idx, 'Quantity']
                 print(f"Fila {idx}: Total Spent calculado como {df.at[idx, 'Total Spent']}")
 
-    # Rellenar Quantity si tenemos Price Per Unit y Total Spent pero falta Quantity
-    mask = df['Quantity'].isna() & df['Price Per Unit'].notna() & df['Total Spent'].notna()
-    df.loc[mask, 'Quantity'] = df.loc[mask, 'Total Spent'] / df.loc[mask, 'Price Per Unit']
+    # Rellenar Quantity si tenemos Price Per Unit y Total Spent original pero falta Quantity
+    mask = df['Quantity'].isna() & df['Price Per Unit'].notna() & total_original.notna()
+    df.loc[mask, 'Quantity'] = total_original.loc[mask] / df.loc[mask, 'Price Per Unit']
+    df.loc[mask, 'Total Spent'] = df.loc[mask, 'Quantity'] * df.loc[mask, 'Price Per Unit']
     for idx in df[mask].index:
         print(f"Fila {idx}: Quantity calculado como {df.at[idx, 'Quantity']}")
 
@@ -138,29 +146,46 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
 
     # 5. MANEJO DE FECHAS
     print("Procesando fechas de transacción...")
-    df['Transaction Date'] = df['Transaction Date'].replace('', pd.NA)
-    df['Transaction Date'] = pd.to_datetime(
-        df['Transaction Date'],
-        errors='coerce',
-        dayfirst=True
-    )
-    df['Transaction Date'] = df['Transaction Date'].dt.strftime('%d/%m/%y')
-    df['Transaction Date'] = df['Transaction Date'].replace('NaT', '')
+    serie = df['Transaction Date'].replace('', pd.NA)
 
-    # Contar fechas vacías
-    n_fecha_vacia = (df['Transaction Date'] == '').sum()
+    # Detectar el formato dominante del archivo: dd/mm/aa frente a aa-mm-dd / mm/dd/aa
+    partes = serie.astype(str).str.extract(r'^(\d{1,2})[/-](\d{1,2})[/-]')
+    p1 = pd.to_numeric(partes[0], errors='coerce')
+    p2 = pd.to_numeric(partes[1], errors='coerce')
+    senal_dmy = int(((p1 > 12) & (p2 <= 12)).sum())  # día > 12 => es dd/mm
+    senal_mdy = int(((p2 > 12) & (p1 <= 12)).sum())  # mes > 12 => es mm/dd
+
+    if senal_dmy > senal_mdy:
+        # Formato día/mes/año en todo el archivo
+        fechas = pd.to_datetime(serie, errors='coerce', dayfirst=True)
+    else:
+        # ISO (aaaa-mm-dd) u otro: interpretación por defecto, con reintento
+        # día/mes solo para los valores que quedaron inválidos
+        fechas = pd.to_datetime(serie, errors='coerce')
+        resto = fechas.isna() & serie.notna()
+        if resto.any():
+            fechas.loc[resto] = pd.to_datetime(
+                serie.loc[resto], errors='coerce', dayfirst=True
+            )
+
+    # Contar fechas vacías antes de rellenar
+    n_fecha_vacia = int(fechas.isna().sum())
 
     # Rellenar fechas vacías con la fecha promedio si existen fechas válidas, si no con la fecha de hoy
     fecha_promedio_str = None
     if n_fecha_vacia > 0:
-        fechas_validas = pd.to_datetime(df['Transaction Date'], format='%d/%m/%y', errors='coerce').dropna()
+        fechas_validas = fechas.dropna()
         if not fechas_validas.empty:
             fecha_promedio = fechas_validas.mean()
             fecha_promedio_str = fecha_promedio.strftime('%d/%m/%y')
         else:
             fecha_promedio_str = datetime.now().strftime('%d/%m/%y')
-        df['Transaction Date'] = df['Transaction Date'].replace('', fecha_promedio_str)
+        fechas.loc[fechas.isna()] = pd.to_datetime(
+            fecha_promedio_str, format='%d/%m/%y'
+        )
         print(f"Fechas vacías rellenadas con la fecha promedio: {fecha_promedio_str}")
+
+    df['Transaction Date'] = fechas.dt.strftime('%d/%m/%y')
 
     # 6. ELIMINACIÓN DE DUPLICADOS
     n_before = len(df)
@@ -168,14 +193,9 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     n_after = len(df)
     n_dupes = n_before - n_after
 
-    # ELIMINAR CONTENIDO DE LA FILA 10002 SI EXISTE
-    if 10002 in df.index:
-        df.loc[10002] = [pd.NA] * len(df.columns)
-        print("Contenido de la fila 10002 eliminado (celdas vacías).")
-
     # 7. ELIMINAR COLUMNA DATE_STATUS
     if 'Date_status' in df.columns:
-        df.drop('Date_status', axis=1, inplace=True)
+        df = df.drop(columns=['Date_status'])
         print("Columna Date_status eliminada")
 
     # 8. GUARDAR RESULTADOS (respeta el formato de la entrada)
@@ -191,8 +211,8 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
     print("\n=== REPORTE DE LIMPIEZA Y VALIDACIÓN ===")
     print(f"- Duplicados eliminados: {n_dupes}")
     print(f"- Fechas vacías detectadas: {n_fecha_vacia}")
-    print(f"- Valores ERROR/UNKNOWN reemplazados: {len(df[df.isin(['ERROR','UNKNOWN']).any(axis=1)])}")
-    print(f"- Valores faltantes imputados: {df.isna().sum().sum()} células corregidas")
+    print(f"- Valores ERROR/UNKNOWN reemplazados: {n_error_unknown}")
+    print(f"- Celdas vacías tras la limpieza: {df.isna().sum().sum()}")
     print(f"- Precios fuera de rango corregidos: {n_price_out}")
     print(f"- Cantidades fuera de rango corregidas: {n_qty_out}")
     print(f"- Total de filas procesadas: {len(df)}")
@@ -309,6 +329,7 @@ def clean_transaction_data(input_file, sheet_name="Hoja1"):
         "n_price_out": n_price_out,
         "n_qty_out": n_qty_out,
         "n_na": df.isna().sum().sum(),
+        "n_imputed": max(0, na_antes - int(df.isna().sum().sum())),
         "total_rows": len(df),
         "n_fecha_vacia": n_fecha_vacia,
         "fecha_promedio_str": fecha_promedio_str
@@ -686,14 +707,33 @@ def generar_informe_pdf(df, stats, output_pdf="informe_analisis.pdf"):
     )
 
     # ------------------------------------------- 8. recomendaciones
+    # Recomendación de pago calculada desde los datos (no predeterminada)
+    ticket_pago = (
+        df.loc[df["Payment Method"] != "Not Specified"]
+        .groupby("Payment Method")["Total Spent"]
+        .mean()
+        .dropna()
+    )
+    if len(ticket_pago) >= 2 and ticket_pago.max() > ticket_pago.min() * 1.02:
+        mejor_pago = ticket_pago.idxmax()
+        rec_pago = (
+            f"Incentivar el uso de '{mejor_pago}', que presenta el ticket "
+            f"promedio más alto (${ticket_pago.max():.2f})."
+        )
+    else:
+        rec_pago = (
+            "Los tickets promedios son casi idénticos entre métodos de pago: "
+            "los datos no respaldan incentivar uno sobre otro; conviene revisar "
+            "la consistencia de los precios registrados."
+        )
+
     _seccion(pdf, 8, "Recomendaciones del analista")
     _bullets(
         pdf,
         [
             "Estandarizar nombres de productos y métodos de pago en el sistema "
             "de entrada para mejorar la consistencia.",
-            "Incentivar el uso de métodos de pago digitales, que presentan un "
-            "ticket promedio más alto.",
+            rec_pago,
             "Auditar las ubicaciones 'Undefined': podría haber un error de "
             "registro en el punto de venta.",
             "Implementar validaciones automáticas al momento del registro "
@@ -722,7 +762,8 @@ def generar_informe_pdf(df, stats, output_pdf="informe_analisis.pdf"):
     pdf.output(output_pdf)
     print(f"Informe PDF generado: {output_pdf}")
 
-# Ejecutar la limpieza
+# Ejecutar la limpieza: python inicio.py [ruta_del_archivo]
 if __name__ == "__main__":
-    cleaned_data, stats = clean_transaction_data("db_for_cleanning.xlsx")
+    entrada = sys.argv[1] if len(sys.argv) > 1 else "db_for_cleanning.xlsx"
+    cleaned_data, stats = clean_transaction_data(entrada)
     generar_informe_pdf(cleaned_data, stats)
