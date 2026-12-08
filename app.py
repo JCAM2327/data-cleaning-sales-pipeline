@@ -500,7 +500,15 @@ hr { border-color: #263449 !important; }
   color: #94a3b8 !important;
   stroke: currentColor !important;
 }
-[data-testid="stText"], pre {
+/* st.text renderiza un div interno (StyledText) con color propio del tema:
+   hay que forzar también a los hijos o el texto queda invisible en oscuro */
+[data-testid="stText"],
+[data-testid="stText"] * {
+  background: #0f172a !important;
+  color: #cbd5e1 !important;
+}
+pre,
+pre * {
   background: #0f172a !important;
   color: #cbd5e1 !important;
 }

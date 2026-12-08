@@ -56,7 +56,7 @@ Puedes ver un [ejemplo del informe PDF generado aquí](informe_analisis.pdf).
 
 ## App web (Streamlit)
 
-El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin usar la terminal: sube un Excel o un CSV (o usa el dataset de ejemplo), elige la hoja si es un Excel, revisa métricas y gráficos con su explicación, y descarga el archivo limpio, el informe PDF o un ZIP con todo. La interfaz incluye un conmutador de modo claro / oscuro.
+El repositorio incluye `app.py`, una interfaz web para ejecutar el pipeline sin usar la terminal: sube un Excel o un CSV (o usa el dataset de ejemplo), elige la hoja si es un Excel, revisa métricas y gráficos con su explicación, y descarga el archivo limpio, el informe PDF o un ZIP con todo. La interfaz incluye un conmutador de modo claro / oscuro y, tras cada corrida, un expander con el registro de lo que hizo el pipeline (sin el detalle fila a fila).
 
 ```bash
 streamlit run app.py
@@ -83,7 +83,7 @@ Este proyecto fue desarrollado para demostrar habilidades en limpieza y análisi
 
 ## Consideraciones especiales
 
-- Las fechas vacías en la columna `Transaction Date` se rellenan automáticamente con la **fecha promedio** de las transacciones existentes (o la fecha actual si no hay fechas válidas). Esto permite mantener la integridad del dato y facilita el análisis posterior (se sugiere futura revisión). El valor utilizado se reporta en el informe PDF.
+- Las fechas vacías en la columna `Transaction Date` (incluidas las que venían como `ERROR` o `UNKNOWN`) se detectan antes de formatear y se rellenan automáticamente con la **fecha promedio** de las transacciones existentes (o la fecha actual si no hay fechas válidas). El conteo y el valor usado se reportan en el informe PDF y en la métrica «Fechas vacías» de la app. Esto permite mantener la integridad del dato y facilita el análisis posterior (se sugiere futura revisión).
 - Si existen valores faltantes en `Price Per Unit`, `Quantity` o `Total Spent`, el sistema realiza una **imputación cruzada**:
   - Si se conoce el `Item` y la `Quantity`, pero falta `Price Per Unit`, se utiliza el valor más frecuente o promedio de ese producto.
   - Si se dispone de `Price Per Unit` y `Total Spent`, pero falta `Quantity`, se calcula como `Total Spent / Price Per Unit`.
