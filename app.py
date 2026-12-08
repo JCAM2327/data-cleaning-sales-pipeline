@@ -368,6 +368,17 @@ DARK_CSS = """
   background-color: #0b1220 !important;
   color: #cbd5e1 !important;
 }
+/* Barra superior / toolbar de Streamlit: en base light queda blanca */
+header[data-testid="stHeader"],
+[data-testid="stDecoration"],
+.stApp > header {
+  background: #0b1220 !important;
+  border-bottom: none !important;
+}
+[data-testid="stMainBlockContainer"],
+[data-testid="stAppViewBlockContainer"] {
+  background: transparent !important;
+}
 .stApp h1, .stApp h2, .stApp h3, .stApp h4 {
   color: #f8fafc !important;
 }
